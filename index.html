@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Karatina University Rollball</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <header>
+    <h1>Karatina University Rollball</h1>
+    <p>Team roster &amp; match management</p>
+  </header>
+
+  <nav id="nav">
+    <button data-page="join" class="active">Join the team</button>
+    <button data-page="teams">Teams</button>
+    <button data-page="captains">Captains</button>
+    <button data-page="whatsapp">WhatsApp group</button>
+    <button data-page="download">Download</button>
+  </nav>
+
+  <main>
+
+    <!-- JOIN -->
+    <section id="page-join" class="active">
+      <h2>Join the team</h2>
+      <div class="card">
+        <form id="player-form">
+          <div class="row">
+            <div>
+              <label for="p-name">Full name</label>
+              <input id="p-name" type="text" placeholder="e.g. Amina Wanjiru" required maxlength="60">
+            </div>
+            <div>
+              <label for="p-gender">Gender</label>
+              <select id="p-gender" required>
+                <option value="">-- select --</option>
+                <option value="boys">Boys</option>
+                <option value="girls">Girls</option>
+              </select>
+            </div>
+            <div>
+              <label for="p-position">Position</label>
+              <select id="p-position" required>
+                <option value="">-- select --</option>
+                <option>Right Wing</option>
+                <option>Left Wing</option>
+                <option>Center</option>
+                <option>Breaker</option>
+                <option>Keeper 1</option>
+                <option>Keeper 2</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top:12px">
+            <button class="btn" type="submit">Add player</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <h3 class="gender-heading boys">Boys <span class="badge-count" id="boys-count"></span></h3>
+          <ul class="list" id="boys-list"></ul>
+        </div>
+        <div class="card">
+          <h3 class="gender-heading girls">Girls <span class="badge-count" id="girls-count"></span></h3>
+          <ul class="list" id="girls-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEAMS -->
+    <section id="page-teams">
+      <h2>Teams</h2>
+
+      <div class="card">
+        <h3 class="section-title">Auto-split all players</h3>
+        <div class="row" style="align-items:flex-end">
+          <div>
+            <label for="split-count">Teams per gender</label>
+            <select id="split-count">
+              <option>2</option><option>3</option><option>4</option>
+              <option>5</option><option>6</option><option>7</option><option>8</option>
+            </select>
+          </div>
+          <div><button class="btn" id="auto-split">Auto-split</button></div>
+          <div><button class="btn danger" id="clear-teams">Clear all teams</button></div>
+        </div>
+        <p class="hint">Splits boys and girls separately into balanced teams with positions spread evenly. Replaces existing teams.</p>
+      </div>
+
+      <div class="card">
+        <h3 class="section-title">Create a team manually</h3>
+        <div class="row" style="align-items:flex-end">
+          <div>
+            <label for="manual-team-name">Team name</label>
+            <input id="manual-team-name" type="text" placeholder="e.g. Lions" maxlength="40">
+          </div>
+          <div>
+            <label for="manual-team-gender">Gender</label>
+            <select id="manual-team-gender">
+              <option value="boys">Boys</option>
+              <option value="girls">Girls</option>
+            </select>
+          </div>
+          <div><button class="btn" id="create-team">Create team</button></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <h3 class="gender-heading boys">Boys' teams</h3>
+          <div id="boys-teams"></div>
+        </div>
+        <div>
+          <h3 class="gender-heading girls">Girls' teams</h3>
+          <div id="girls-teams"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAPTAINS -->
+    <section id="page-captains">
+      <h2>Captains</h2>
+      <div class="grid2">
+        <div class="card">
+          <h3 class="gender-heading boys">Boys' captains</h3>
+          <div class="captain-slot">
+            <span class="slot-label">Captain 1</span>
+            <select class="captain-select" data-gender="boys" data-slot="0"></select>
+          </div>
+          <div class="captain-slot">
+            <span class="slot-label">Captain 2</span>
+            <select class="captain-select" data-gender="boys" data-slot="1"></select>
+          </div>
+        </div>
+        <div class="card">
+          <h3 class="gender-heading girls">Girls' captains</h3>
+          <div class="captain-slot">
+            <span class="slot-label">Captain 1</span>
+            <select class="captain-select" data-gender="girls" data-slot="0"></select>
+          </div>
+          <div class="captain-slot">
+            <span class="slot-label">Captain 2</span>
+            <select class="captain-select" data-gender="girls" data-slot="1"></select>
+          </div>
+        </div>
+      </div>
+      <p class="hint">Only players of the matching gender appear in each slot. Selections are saved automatically.</p>
+    </section>
+
+    <!-- WHATSAPP -->
+    <section id="page-whatsapp">
+      <h2>WhatsApp group</h2>
+      <div class="card">
+        <div class="whatsapp-wrap">
+          <a id="whatsapp-link" class="whatsapp-btn disabled" href="#" target="_blank" rel="noopener">
+            <span style="font-size:1.4rem">💬</span> Join on WhatsApp
+          </a>
+          <p class="hint" id="whatsapp-status">No invite link set yet. Paste one below.</p>
+        </div>
+        <div class="divider"></div>
+        <label for="wa-input">Invite link</label>
+        <div class="row" style="align-items:flex-end">
+          <div style="flex:3 1 280px">
+            <input id="wa-input" type="url" placeholder="https://chat.whatsapp.com/...">
+          </div>
+          <div><button class="btn" id="wa-save">Save link</button></div>
+          <div><button class="btn secondary" id="wa-clear">Remove</button></div>
+        </div>
+        <p class="hint">WhatsApp → group info → Invite via link → Copy link, then paste it here.</p>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD -->
+    <section id="page-download">
+      <h2>Download teams &amp; data</h2>
+      <div class="card">
+        <p style="margin:0 0 12px">Export everything as a JSON file (roster, teams, captains, WhatsApp link), or copy it to your clipboard.</p>
+        <div class="row">
+          <div><button class="btn" id="download-json">Download JSON file</button></div>
+          <div><button class="btn secondary" id="copy-json">Copy JSON</button></div>
+        </div>
+        <div class="divider"></div>
+        <label for="json-preview">JSON preview</label>
+        <textarea id="json-preview" readonly></textarea>
+        <div class="divider"></div>
+        <h3 class="section-title">Import data</h3>
+        <p class="hint" style="margin-top:0">Paste a previously exported JSON below to restore it. This replaces current data.</p>
+        <textarea id="json-import" placeholder='{"players":[...],"teams":{...}}'></textarea>
+        <div style="margin-top:10px">
+          <button class="btn danger" id="import-json">Import &amp; replace</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
