@@ -149,7 +149,7 @@
           </div>
         </div>
       </div>
-      <p class="hint">Only players of the matching gender appear in each slot. Selections are saved automatically.</p>
+      <p class="hint">Only players of the matching gender appear in each slot. Selections save to Firebase automatically.</p>
     </section>
 
     <!-- WHATSAPP -->
@@ -187,19 +187,35 @@
         <div class="divider"></div>
         <label for="json-preview">JSON preview</label>
         <textarea id="json-preview" readonly></textarea>
-        <div class="divider"></div>
-        <h3 class="section-title">Import data</h3>
-        <p class="hint" style="margin-top:0">Paste a previously exported JSON below to restore it. This replaces current data.</p>
-        <textarea id="json-import" placeholder='{"players":[...],"teams":{...}}'></textarea>
-        <div style="margin-top:10px">
-          <button class="btn danger" id="import-json">Import &amp; replace</button>
-        </div>
       </div>
     </section>
 
   </main>
 
   <div class="toast" id="toast"></div>
+
+  <!-- Firebase SDK + config -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js";
+    import { getDatabase, ref, push, set, remove, onValue, update }
+      from "https://www.gstatic.com/firebasejs/10.7.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDDgqnnVErD_REtWvBlijdQ2rQ8jL7DPWg",
+      authDomain: "rollball-team-manager.firebaseapp.com",
+      databaseURL: "https://rollball-team-manager-default-rtdb.firebaseio.com",
+      projectId: "rollball-team-manager",
+      storageBucket: "rollball-team-manager.firebasestorage.app",
+      messagingSenderId: "1087409094776",
+      appId: "1:1087409094776:web:0d4bf7805bdb5c89a7ad8d"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    window.FirebaseDB = { db, ref, push, set, remove, onValue, update };
+    window.dispatchEvent(new Event("firebase-ready"));
+  </script>
 
   <script src="js/storage.js"></script>
   <script src="js/app.js"></script>

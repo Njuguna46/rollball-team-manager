@@ -1,14 +1,20 @@
 (function () {
   "use strict";
 
-  const { POSITIONS, defaultState, load, save, uid, esc } = window.RollballStorage;
+  const {
+    POSITIONS, defaultState, listen,
+    addPlayer, deletePlayer,
+    addTeam, deleteTeam, clearAllTeams,
+    movePlayer, removePlayerFromTeam,
+    autoSplit, saveCaptain, saveWhatsapp, buildExport
+  } = window.RollballStorage;
 
-  let state = load();
+  let state = defaultState();
+  let ready = false;
 
   const byGender = g => state.players.filter(p => p.gender === g);
   const playerById = id => state.players.find(p => p.id === id);
 
-  /* ---------- toast ---------- */
   let toastTimer;
   function toast(msg) {
     const el = document.getElementById("toast");
@@ -16,6 +22,12 @@
     el.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
   }
 
   /* ---------- navigation ---------- */
@@ -30,9 +42,21 @@
     });
   });
 
-  /* ---------- JOIN: add player ---------- */
-  document.getElementById("player-form").addEventListener("submit", e => {
+  /* ---------- live updates from Firebase ---------- */
+  listen((newState) => {
+    state = newState;
+    ready = true;
+    renderAll();
+  }).catch(err => {
+    console.error("Firebase listen failed:", err);
+    toast("Could not connect to Firebase. Check config and rules.");
+  });
+
+  /* ---------- JOIN ---------- */
+  document.getElementById("player-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!ready) return toast("Still connecting…");
+
     const name = document.getElementById("p-name").value.trim();
     const gender = document.getElementById("p-gender").value;
     const position = document.getElementById("p-position").value;
@@ -41,19 +65,145 @@
     if (!gender) return toast("Pick Boys or Girls.");
     if (!position) return toast("Pick a position.");
 
-    const dup = state.players.some(
-      p => p.name.toLowerCase() === name.toLowerCase() && p.gender === gender
-    );
-    if (dup) return toast("That name already exists in this category.");
+    if (state.players.some(p =>
+      p.name.toLowerCase() === name.toLowerCase() && p.gender === gender
+    )) return toast("That name already exists in this category.");
 
-    state.players.push({ id: uid(), name, gender, position, teamId: null });
-    save(state);
     e.target.reset();
-    renderAll();
-    toast(name + " added.");
+    try {
+      await addPlayer({ name, gender, position });
+      toast(name + " added.");
+    } catch (err) {
+      console.error(err);
+      toast("Failed to save. Check Firebase rules.");
+    }
   });
 
-  /* ---------- JOIN: render rosters ---------- */
+  /* ---------- TEAMS ---------- */
+  document.getElementById("create-team").addEventListener("click", async () => {
+    if (!ready) return toast("Still connecting…");
+    const nameEl = document.getElementById("manual-team-name");
+    const gender = document.getElementById("manual-team-gender").value;
+    const name = nameEl.value.trim();
+    if (!name) return toast("Enter a team name.");
+    if (state.teams.some(t =>
+      t.gender === gender && t.name.toLowerCase() === name.toLowerCase()
+    )) return toast("That team name already exists for this gender.");
+
+    nameEl.value = "";
+    try {
+      await addTeam({ name, gender });
+      toast("Team created.");
+    } catch (err) {
+      console.error(err);
+      toast("Failed to create team.");
+    }
+  });
+
+  document.getElementById("auto-split").addEventListener("click", async () => {
+    if (!ready) return toast("Still connecting…");
+    if (!state.players.length) return toast("No players to split.");
+    const count = parseInt(document.getElementById("split-count").value, 10);
+    if (!confirm("This replaces all existing teams. Continue?")) return;
+    try {
+      await autoSplit(count);
+      toast("Auto-split complete.");
+    } catch (err) {
+      console.error(err);
+      toast("Auto-split failed.");
+    }
+  });
+
+  document.getElementById("clear-teams").addEventListener("click", async () => {
+    if (!ready) return toast("Still connecting…");
+    if (!state.teams.length) return toast("No teams to clear.");
+    if (!confirm("Delete all teams? Players will stay on the roster.")) return;
+    try {
+      await clearAllTeams(state.players);
+      toast("All teams cleared.");
+    } catch (err) {
+      console.error(err);
+      toast("Failed to clear teams.");
+    }
+  });
+
+  /* ---------- CAPTAINS ---------- */
+  document.querySelectorAll(".captain-select").forEach(sel => {
+    sel.addEventListener("change", async () => {
+      const gender = sel.dataset.gender;
+      const slot = parseInt(sel.dataset.slot, 10);
+      try {
+        await saveCaptain(gender, slot, sel.value || null);
+        toast("Captain saved.");
+      } catch (err) {
+        console.error(err);
+        toast("Failed to save captain.");
+      }
+    });
+  });
+
+  /* ---------- WHATSAPP ---------- */
+  document.getElementById("wa-save").addEventListener("click", async () => {
+    const val = document.getElementById("wa-input").value.trim();
+    if (!val) return toast("Paste an invite link first.");
+    if (!/^https?:\/\/\S+$/i.test(val)) return toast("That doesn't look like a valid URL.");
+    try {
+      await saveWhatsapp(val);
+      toast("WhatsApp link saved.");
+    } catch (err) {
+      console.error(err);
+      toast("Failed to save link.");
+    }
+  });
+
+  document.getElementById("wa-clear").addEventListener("click", async () => {
+    if (!state.whatsapp) return toast("No link to remove.");
+    if (!confirm("Remove the saved WhatsApp link?")) return;
+    try {
+      await saveWhatsapp("");
+      toast("Link removed.");
+    } catch (err) {
+      console.error(err);
+      toast("Failed to remove link.");
+    }
+  });
+
+  /* ---------- DOWNLOAD ---------- */
+  function refreshJsonPreview() {
+    document.getElementById("json-preview").value =
+      JSON.stringify(buildExport(state), null, 2);
+  }
+
+  document.getElementById("download-json").addEventListener("click", () => {
+    const data = JSON.stringify(buildExport(state), null, 2);
+    const blob = new Blob([data], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = "karatina-rollball-" + stamp + ".json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast("JSON downloaded.");
+  });
+
+  document.getElementById("copy-json").addEventListener("click", async () => {
+    const data = JSON.stringify(buildExport(state), null, 2);
+    try {
+      await navigator.clipboard.writeText(data);
+      toast("JSON copied to clipboard.");
+    } catch (e) {
+      const ta = document.getElementById("json-preview");
+      ta.value = data;
+      ta.select();
+      document.execCommand("copy");
+      toast("JSON copied (fallback).");
+    }
+  });
+
+  /* ---------- RENDER ---------- */
   function renderRoster() {
     ["boys", "girls"].forEach(g => {
       const listEl = document.getElementById(g + "-list");
@@ -71,15 +221,15 @@
         const del = document.createElement("button");
         del.className = "btn danger small";
         del.textContent = "Delete";
-        del.addEventListener("click", () => {
+        del.addEventListener("click", async () => {
           if (!confirm('Sure? Delete "' + p.name + '" from the roster?')) return;
-          state.players = state.players.filter(x => x.id !== p.id);
-          ["boys", "girls"].forEach(gg => {
-            state.captains[gg] = state.captains[gg].map(c => c === p.id ? null : c);
-          });
-          save(state);
-          renderAll();
-          toast(p.name + " deleted.");
+          try {
+            await deletePlayer(p.id);
+            toast(p.name + " deleted.");
+          } catch (err) {
+            console.error(err);
+            toast("Failed to delete.");
+          }
         });
         li.appendChild(del);
         listEl.appendChild(li);
@@ -87,78 +237,6 @@
     });
   }
 
-  /* ---------- TEAMS: create manually ---------- */
-  document.getElementById("create-team").addEventListener("click", () => {
-    const nameEl = document.getElementById("manual-team-name");
-    const gender = document.getElementById("manual-team-gender").value;
-    const name = nameEl.value.trim();
-    if (!name) return toast("Enter a team name.");
-    if (state.teams.some(t => t.gender === gender && t.name.toLowerCase() === name.toLowerCase())) {
-      return toast("That team name already exists for this gender.");
-    }
-    state.teams.push({ id: uid(), name, gender });
-    save(state);
-    nameEl.value = "";
-    renderAll();
-    toast("Team created.");
-  });
-
-  /* ---------- TEAMS: auto-split ---------- */
-  document.getElementById("auto-split").addEventListener("click", () => {
-    const count = parseInt(document.getElementById("split-count").value, 10);
-    if (!confirm("This replaces all existing teams. Continue?")) return;
-
-    state.teams = [];
-    state.players.forEach(p => { p.teamId = null; });
-
-    ["boys", "girls"].forEach(gender => {
-      const players = byGender(gender);
-      if (!players.length) return;
-
-      const buckets = {};
-      POSITIONS.forEach(pos => { buckets[pos] = []; });
-      players.forEach(p => {
-        if (!buckets[p.position]) buckets[p.position] = [];
-        buckets[p.position].push(p);
-      });
-
-      const newTeams = [];
-      for (let i = 0; i < count; i++) {
-        newTeams.push({
-          id: uid(),
-          name: (gender === "boys" ? "Boys" : "Girls") + " Team " + (i + 1),
-          gender
-        });
-      }
-      state.teams.push(...newTeams);
-
-      let cursor = 0;
-      POSITIONS.forEach(pos => {
-        const group = buckets[pos].slice().sort(() => Math.random() - 0.5);
-        group.forEach(p => {
-          p.teamId = newTeams[cursor % newTeams.length].id;
-          cursor++;
-        });
-      });
-    });
-
-    save(state);
-    renderAll();
-    toast("Auto-split complete into " + count + " teams per gender.");
-  });
-
-  /* ---------- TEAMS: clear ---------- */
-  document.getElementById("clear-teams").addEventListener("click", () => {
-    if (!state.teams.length) return toast("No teams to clear.");
-    if (!confirm("Delete all teams? Players will stay on the roster.")) return;
-    state.teams = [];
-    state.players.forEach(p => { p.teamId = null; });
-    save(state);
-    renderAll();
-    toast("All teams cleared.");
-  });
-
-  /* ---------- TEAMS: render ---------- */
   function renderTeams() {
     ["boys", "girls"].forEach(g => {
       const container = document.getElementById(g + "-teams");
@@ -200,12 +278,15 @@
               sel.style.fontSize = ".78rem";
               sel.innerHTML = '<option value="">Move to…</option>' +
                 targetTeams.map(t => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join("");
-              sel.addEventListener("change", () => {
+              sel.addEventListener("change", async () => {
                 if (!sel.value) return;
-                p.teamId = sel.value;
-                save(state);
-                renderAll();
-                toast(p.name + " moved.");
+                try {
+                  await movePlayer(p.id, sel.value);
+                  toast(p.name + " moved.");
+                } catch (err) {
+                  console.error(err);
+                  toast("Failed to move.");
+                }
               });
               actions.appendChild(sel);
             }
@@ -213,11 +294,14 @@
             const rm = document.createElement("button");
             rm.className = "btn secondary small";
             rm.textContent = "Remove";
-            rm.addEventListener("click", () => {
-              p.teamId = null;
-              save(state);
-              renderAll();
-              toast(p.name + " removed from team.");
+            rm.addEventListener("click", async () => {
+              try {
+                await removePlayerFromTeam(p.id);
+                toast(p.name + " removed from team.");
+              } catch (err) {
+                console.error(err);
+                toast("Failed to remove.");
+              }
             });
             actions.appendChild(rm);
 
@@ -238,14 +322,16 @@
           addSel.style.fontSize = ".8rem";
           addSel.innerHTML = '<option value="">Add player…</option>' +
             unassigned.map(p => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.position) + ')</option>').join("");
-          addSel.addEventListener("change", () => {
+          addSel.addEventListener("change", async () => {
             if (!addSel.value) return;
             const pl = playerById(addSel.value);
-            if (pl) {
-              pl.teamId = team.id;
-              save(state);
-              renderAll();
+            if (!pl) return;
+            try {
+              await movePlayer(pl.id, team.id);
               toast(pl.name + " added to " + team.name + ".");
+            } catch (err) {
+              console.error(err);
+              toast("Failed to add.");
             }
           });
           actions.appendChild(addSel);
@@ -254,13 +340,16 @@
         const delBtn = document.createElement("button");
         delBtn.className = "btn danger small";
         delBtn.textContent = "Delete team";
-        delBtn.addEventListener("click", () => {
+        delBtn.addEventListener("click", async () => {
           if (!confirm('Delete team "' + team.name + '"? Players stay on roster.')) return;
-          state.teams = state.teams.filter(t => t.id !== team.id);
-          state.players.forEach(p => { if (p.teamId === team.id) p.teamId = null; });
-          save(state);
-          renderAll();
-          toast("Team deleted.");
+          const ids = members.map(m => m.id);
+          try {
+            await deleteTeam(team.id, ids);
+            toast("Team deleted.");
+          } catch (err) {
+            console.error(err);
+            toast("Failed to delete team.");
+          }
         });
         actions.appendChild(delBtn);
 
@@ -270,7 +359,6 @@
     });
   }
 
-  /* ---------- CAPTAINS ---------- */
   function renderCaptains() {
     document.querySelectorAll(".captain-select").forEach(sel => {
       const gender = sel.dataset.gender;
@@ -282,19 +370,13 @@
         players.map(p => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.position) + ')</option>').join("");
 
       if (current && !players.some(p => p.id === current)) {
-        state.captains[gender][slot] = null;
+        sel.value = "";
+      } else {
+        sel.value = current || "";
       }
-      sel.value = state.captains[gender][slot] || "";
-
-      sel.onchange = () => {
-        state.captains[gender][slot] = sel.value || null;
-        save(state);
-        toast("Captain saved.");
-      };
     });
   }
 
-  /* ---------- WHATSAPP ---------- */
   function renderWhatsapp() {
     const link = document.getElementById("whatsapp-link");
     const status = document.getElementById("whatsapp-status");
@@ -303,7 +385,7 @@
     if (state.whatsapp && /^https?:\/\//i.test(state.whatsapp)) {
       link.href = state.whatsapp;
       link.classList.remove("disabled");
-      status.textContent = "Link is set. Anyone on this device/browser will see this link.";
+      status.textContent = "Link is set for everyone.";
       input.value = state.whatsapp;
     } else {
       link.href = "#";
@@ -313,162 +395,6 @@
     }
   }
 
-  document.getElementById("wa-save").addEventListener("click", () => {
-    const val = document.getElementById("wa-input").value.trim();
-    if (!val) return toast("Paste an invite link first.");
-    if (!/^https?:\/\/\S+$/i.test(val)) return toast("That doesn't look like a valid URL.");
-    state.whatsapp = val;
-    save(state);
-    renderWhatsapp();
-    toast("WhatsApp link saved.");
-  });
-
-  document.getElementById("wa-clear").addEventListener("click", () => {
-    if (!state.whatsapp) return toast("No link to remove.");
-    if (!confirm("Remove the saved WhatsApp link?")) return;
-    state.whatsapp = "";
-    save(state);
-    renderWhatsapp();
-    toast("Link removed.");
-  });
-
-  /* ---------- DOWNLOAD / JSON ---------- */
-  function buildExport() {
-    const teams = state.teams.map(t => ({
-      id: t.id,
-      name: t.name,
-      gender: t.gender,
-      players: state.players
-        .filter(p => p.teamId === t.id)
-        .map(p => ({ id: p.id, name: p.name, position: p.position }))
-    }));
-    const captains = {
-      boys: state.captains.boys.map(id => {
-        const p = playerById(id);
-        return p ? { id: p.id, name: p.name, position: p.position } : null;
-      }),
-      girls: state.captains.girls.map(id => {
-        const p = playerById(id);
-        return p ? { id: p.id, name: p.name, position: p.position } : null;
-      })
-    };
-    return {
-      exportedAt: new Date().toISOString(),
-      club: "Karatina University Rollball",
-      whatsapp: state.whatsapp,
-      players: state.players.map(p => ({
-        id: p.id, name: p.name, gender: p.gender,
-        position: p.position, teamId: p.teamId
-      })),
-      teams,
-      captains
-    };
-  }
-
-  function refreshJsonPreview() {
-    document.getElementById("json-preview").value =
-      JSON.stringify(buildExport(), null, 2);
-  }
-
-  document.getElementById("download-json").addEventListener("click", () => {
-    const data = JSON.stringify(buildExport(), null, 2);
-    const blob = new Blob([data], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    const stamp = new Date().toISOString().slice(0, 10);
-    a.href = url;
-    a.download = "karatina-rollball-" + stamp + ".json";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    toast("JSON downloaded.");
-  });
-
-  document.getElementById("copy-json").addEventListener("click", async () => {
-    const data = JSON.stringify(buildExport(), null, 2);
-    try {
-      await navigator.clipboard.writeText(data);
-      toast("JSON copied to clipboard.");
-    } catch (e) {
-      const ta = document.getElementById("json-preview");
-      ta.value = data;
-      ta.select();
-      document.execCommand("copy");
-      toast("JSON copied (fallback).");
-    }
-  });
-
-  document.getElementById("import-json").addEventListener("click", () => {
-    const raw = document.getElementById("json-import").value.trim();
-    if (!raw) return toast("Paste JSON first.");
-    let parsed;
-    try {
-      parsed = JSON.parse(raw);
-    } catch (e) {
-      return toast("Invalid JSON: " + e.message);
-    }
-    if (!parsed || !Array.isArray(parsed.players)) {
-      return toast("JSON must contain a 'players' array.");
-    }
-    if (!confirm("Replace ALL current data with this import?")) return;
-
-    const newState = defaultState();
-    newState.whatsapp = typeof parsed.whatsapp === "string" ? parsed.whatsapp : "";
-
-    if (Array.isArray(parsed.teams)) {
-      newState.teams = parsed.teams.map(t => ({
-        id: t.id || uid(),
-        name: t.name || "Team",
-        gender: t.gender === "girls" ? "girls" : "boys"
-      }));
-    }
-
-    newState.players = parsed.players.map(p => ({
-      id: p.id || uid(),
-      name: p.name || "Unnamed",
-      gender: p.gender === "girls" ? "girls" : "boys",
-      position: POSITIONS.includes(p.position) ? p.position : "Center",
-      teamId: p.teamId && newState.teams.some(t => t.id === p.teamId) ? p.teamId : null
-    }));
-
-    if (Array.isArray(parsed.teams)) {
-      parsed.teams.forEach(t => {
-        if (Array.isArray(t.players)) {
-          t.players.forEach(tp => {
-            const match = newState.players.find(
-              p => (tp.id && p.id === tp.id) ||
-                   (!tp.id && p.name === tp.name && p.gender === t.gender)
-            );
-            if (match && !match.teamId) match.teamId = t.id;
-          });
-        }
-      });
-    }
-
-    if (parsed.captains) {
-      ["boys", "girls"].forEach(g => {
-        const slots = Array.isArray(parsed.captains[g]) ? parsed.captains[g] : [];
-        for (let i = 0; i < 2; i++) {
-          const c = slots[i];
-          let pid = null;
-          if (c && typeof c === "object") pid = c.id;
-          else if (typeof c === "string") pid = c;
-          if (pid && newState.players.some(p => p.id === pid && p.gender === g)) {
-            newState.captains[g][i] = pid;
-          }
-        }
-      });
-    }
-
-    state = newState;
-    save(state);
-    renderAll();
-    document.getElementById("json-import").value = "";
-    toast("Data imported successfully.");
-  });
-
-  /* ---------- RENDER ALL ---------- */
   function renderAll() {
     renderRoster();
     renderTeams();
