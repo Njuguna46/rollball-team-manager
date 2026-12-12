@@ -9,16 +9,26 @@
 <body>
 
   <header>
-    <h1>Karatina University Rollball</h1>
-    <p>Team roster &amp; match management</p>
+    <div>
+      <h1>Karatina University Rollball</h1>
+      <p>Team roster &amp; match management</p>
+    </div>
+    <div class="auth-box">
+      <span id="conn" class="conn" title="Connection status">● connecting</span>
+      <span id="auth-status">Guest</span>
+      <button class="btn secondary small" id="auth-btn" type="button">Admin login</button>
+    </div>
   </header>
 
   <nav id="nav">
     <button data-page="join" class="active">Join the team</button>
     <button data-page="teams">Teams</button>
+    <button data-page="positions">Positions</button>
+    <button data-page="league">League</button>
     <button data-page="captains">Captains</button>
     <button data-page="whatsapp">WhatsApp group</button>
-    <button data-page="download">Download</button>
+    <button data-page="download" class="admin-only" hidden>Download</button>
+    <button data-page="admin">Admin</button>
   </nav>
 
   <main>
@@ -27,6 +37,7 @@
     <section id="page-join" class="active">
       <h2>Join the team</h2>
       <div class="card">
+        <p id="reg-closed" class="notice" hidden>Registration is closed. Contact an admin to be added.</p>
         <form id="player-form">
           <div class="row">
             <div>
@@ -42,7 +53,7 @@
               </select>
             </div>
             <div>
-              <label for="p-position">Position</label>
+              <label for="p-position">Preferred position</label>
               <select id="p-position" required>
                 <option value="">-- select --</option>
                 <option>Right Wing</option>
@@ -55,9 +66,14 @@
             </div>
           </div>
           <div style="margin-top:12px">
-            <button class="btn" type="submit">Add player</button>
+            <button class="btn" type="submit" id="player-submit">Add player</button>
           </div>
         </form>
+      </div>
+
+      <div class="card">
+        <label for="roster-search">Search players</label>
+        <input id="roster-search" type="search" placeholder="Type a name…">
       </div>
 
       <div class="grid2">
@@ -76,37 +92,39 @@
     <section id="page-teams">
       <h2>Teams</h2>
 
-      <div class="card">
-        <h3 class="section-title">Auto-split all players</h3>
-        <div class="row" style="align-items:flex-end">
-          <div>
-            <label for="split-count">Teams per gender</label>
-            <select id="split-count">
-              <option>2</option><option>3</option><option>4</option>
-              <option>5</option><option>6</option><option>7</option><option>8</option>
-            </select>
+      <div class="admin-only" hidden>
+        <div class="card">
+          <h3 class="section-title">Auto-split all players</h3>
+          <div class="row" style="align-items:flex-end">
+            <div>
+              <label for="split-count">Teams per gender</label>
+              <select id="split-count">
+                <option>2</option><option>3</option><option>4</option>
+                <option>5</option><option>6</option><option>7</option><option>8</option>
+              </select>
+            </div>
+            <div><button class="btn" id="auto-split">Auto-split</button></div>
+            <div><button class="btn danger" id="clear-teams">Clear all teams</button></div>
           </div>
-          <div><button class="btn" id="auto-split">Auto-split</button></div>
-          <div><button class="btn danger" id="clear-teams">Clear all teams</button></div>
+          <p class="hint">Splits boys and girls separately into balanced teams with positions spread evenly. Replaces existing teams.</p>
         </div>
-        <p class="hint">Splits boys and girls separately into balanced teams with positions spread evenly. Replaces existing teams.</p>
-      </div>
 
-      <div class="card">
-        <h3 class="section-title">Create a team manually</h3>
-        <div class="row" style="align-items:flex-end">
-          <div>
-            <label for="manual-team-name">Team name</label>
-            <input id="manual-team-name" type="text" placeholder="e.g. Lions" maxlength="40">
+        <div class="card">
+          <h3 class="section-title">Create a team manually</h3>
+          <div class="row" style="align-items:flex-end">
+            <div>
+              <label for="manual-team-name">Team name</label>
+              <input id="manual-team-name" type="text" placeholder="e.g. Lions" maxlength="40">
+            </div>
+            <div>
+              <label for="manual-team-gender">Gender</label>
+              <select id="manual-team-gender">
+                <option value="boys">Boys</option>
+                <option value="girls">Girls</option>
+              </select>
+            </div>
+            <div><button class="btn" id="create-team">Create team</button></div>
           </div>
-          <div>
-            <label for="manual-team-gender">Gender</label>
-            <select id="manual-team-gender">
-              <option value="boys">Boys</option>
-              <option value="girls">Girls</option>
-            </select>
-          </div>
-          <div><button class="btn" id="create-team">Create team</button></div>
         </div>
       </div>
 
@@ -119,6 +137,78 @@
           <h3 class="gender-heading girls">Girls' teams</h3>
           <div id="girls-teams"></div>
         </div>
+      </div>
+    </section>
+
+    <!-- POSITIONS -->
+    <section id="page-positions">
+      <h2>Positions played</h2>
+      <div class="card">
+        <div class="row" style="align-items:flex-end">
+          <div style="flex:2 1 220px">
+            <label for="pos-search">Search players</label>
+            <input id="pos-search" type="search" placeholder="Type a name…">
+          </div>
+          <div>
+            <label for="pos-filter">Show</label>
+            <select id="pos-filter">
+              <option value="all">Everyone</option>
+              <option value="done">Played all positions</option>
+              <option value="todo">Still has positions to play</option>
+              <option value="boys">Boys only</option>
+              <option value="girls">Girls only</option>
+            </select>
+          </div>
+        </div>
+        <p class="hint" id="pos-summary"></p>
+        <p class="hint admin-only" hidden>Tap a position to mark it as played (tap again to undo).</p>
+      </div>
+      <div id="pos-list"></div>
+    </section>
+
+    <!-- LEAGUE -->
+    <section id="page-league">
+      <h2>League</h2>
+
+      <div class="card admin-only" hidden>
+        <h3 class="section-title">Create a league</h3>
+        <div class="row" style="align-items:flex-end">
+          <div style="flex:2 1 220px">
+            <label for="league-name">League name</label>
+            <input id="league-name" type="text" placeholder="e.g. Ligi" maxlength="40">
+          </div>
+          <div>
+            <label for="league-fee">Fee per player (Sh)</label>
+            <input id="league-fee" type="number" min="0" step="1" placeholder="50">
+          </div>
+          <div><button class="btn" id="league-create">Create league</button></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="align-items:flex-end">
+          <div style="flex:2 1 220px">
+            <label for="league-select">League</label>
+            <select id="league-select"></select>
+          </div>
+          <div>
+            <label for="league-filter">Show</label>
+            <select id="league-filter">
+              <option value="all">Everyone</option>
+              <option value="paid">Paid</option>
+              <option value="unpaid">Not paid</option>
+            </select>
+          </div>
+        </div>
+        <div id="league-summary" class="stats"></div>
+        <div class="row admin-only" hidden style="margin-top:12px">
+          <div><button class="btn secondary" id="league-edit">Edit league</button></div>
+          <div><button class="btn danger" id="league-delete">Delete league</button></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <ul class="list" id="league-list"></ul>
       </div>
     </section>
 
@@ -149,7 +239,7 @@
           </div>
         </div>
       </div>
-      <p class="hint">Only players of the matching gender appear in each slot. Selections save to Firebase automatically.</p>
+      <p class="hint">Only players of the matching gender appear in each slot. Only admins can change captains.</p>
     </section>
 
     <!-- WHATSAPP -->
@@ -160,29 +250,38 @@
           <a id="whatsapp-link" class="whatsapp-btn disabled" href="#" target="_blank" rel="noopener">
             <span style="font-size:1.4rem">💬</span> Join on WhatsApp
           </a>
-          <p class="hint" id="whatsapp-status">No invite link set yet. Paste one below.</p>
+          <p class="hint" id="whatsapp-status">No invite link set yet.</p>
         </div>
-        <div class="divider"></div>
-        <label for="wa-input">Invite link</label>
-        <div class="row" style="align-items:flex-end">
-          <div style="flex:3 1 280px">
-            <input id="wa-input" type="url" placeholder="https://chat.whatsapp.com/...">
+        <div class="admin-only" hidden>
+          <div class="divider"></div>
+          <label for="wa-input">Invite link</label>
+          <div class="row" style="align-items:flex-end">
+            <div style="flex:3 1 280px">
+              <input id="wa-input" type="url" placeholder="https://chat.whatsapp.com/...">
+            </div>
+            <div><button class="btn" id="wa-save">Save link</button></div>
+            <div><button class="btn secondary" id="wa-clear">Reset to default</button></div>
           </div>
-          <div><button class="btn" id="wa-save">Save link</button></div>
-          <div><button class="btn secondary" id="wa-clear">Remove</button></div>
+          <p class="hint">WhatsApp → group info → Invite via link → Copy link, then paste it here.</p>
         </div>
-        <p class="hint">WhatsApp → group info → Invite via link → Copy link, then paste it here.</p>
       </div>
     </section>
 
-    <!-- DOWNLOAD -->
+    <!-- DOWNLOAD (admin only) -->
     <section id="page-download">
       <h2>Download teams &amp; data</h2>
       <div class="card">
-        <p style="margin:0 0 12px">Export everything as a JSON file (roster, teams, captains, WhatsApp link), or copy it to your clipboard.</p>
+        <h3 class="section-title">Team lists</h3>
+        <div class="row">
+          <div><button class="btn" id="download-csv">Teams (CSV / Excel)</button></div>
+          <div><button class="btn secondary" id="print-teams">Print / Save as PDF</button></div>
+        </div>
+        <div class="divider"></div>
+        <h3 class="section-title">Everything</h3>
         <div class="row">
           <div><button class="btn" id="download-json">Download JSON file</button></div>
           <div><button class="btn secondary" id="copy-json">Copy JSON</button></div>
+          <div><button class="btn secondary" id="download-payments">League payments (CSV)</button></div>
         </div>
         <div class="divider"></div>
         <label for="json-preview">JSON preview</label>
@@ -190,15 +289,119 @@
       </div>
     </section>
 
+    <!-- ADMIN -->
+    <section id="page-admin">
+      <h2>Admin</h2>
+
+      <div class="card" id="login-card">
+        <h3 class="section-title">Admin login</h3>
+        <form id="login-form">
+          <div class="row">
+            <div>
+              <label for="login-email">Email</label>
+              <input id="login-email" type="email" autocomplete="username" required>
+            </div>
+            <div>
+              <label for="login-pass">Password</label>
+              <input id="login-pass" type="password" autocomplete="current-password" required>
+            </div>
+          </div>
+          <p class="error" id="login-error" role="alert"></p>
+          <div style="margin-top:12px"><button class="btn" type="submit">Sign in</button></div>
+        </form>
+      </div>
+
+      <div class="card" id="notadmin-card" hidden>
+        <h3 class="section-title">Signed in, but not an admin</h3>
+        <p>You're signed in as <strong id="na-email"></strong>, but this account isn't on the admin list. Ask an existing admin to add this ID:</p>
+        <p><code id="na-uid"></code></p>
+        <button class="btn secondary" id="na-logout" type="button">Sign out</button>
+      </div>
+
+      <div id="admin-panel" class="admin-only" hidden>
+        <div class="card">
+          <h3 class="section-title">Overview</h3>
+          <div class="stats" id="admin-stats"></div>
+        </div>
+
+        <div class="card">
+          <h3 class="section-title">Registration</h3>
+          <label class="switch"><input type="checkbox" id="reg-toggle"> Allow new players to register themselves</label>
+          <p class="hint">When off, only admins can add players (use the form on "Join the team").</p>
+        </div>
+
+        <div class="card">
+          <h3 class="section-title">Manage players</h3>
+          <div class="row" style="align-items:flex-end">
+            <div style="flex:2 1 220px">
+              <label for="admin-search">Search players</label>
+              <input id="admin-search" type="search" placeholder="Type a name…">
+            </div>
+            <div>
+              <label for="admin-gender">Gender</label>
+              <select id="admin-gender">
+                <option value="">All</option>
+                <option value="boys">Boys</option>
+                <option value="girls">Girls</option>
+              </select>
+            </div>
+          </div>
+          <ul class="list" id="admin-players" style="margin-top:10px"></ul>
+        </div>
+
+        <div class="card">
+          <h3 class="section-title">Admins</h3>
+          <ul class="list" id="admin-list"></ul>
+          <div class="divider"></div>
+          <div class="row" style="align-items:flex-end">
+            <div>
+              <label for="new-admin-uid">User ID (UID)</label>
+              <input id="new-admin-uid" type="text" placeholder="From Firebase → Authentication">
+            </div>
+            <div>
+              <label for="new-admin-email">Email (label)</label>
+              <input id="new-admin-email" type="email" placeholder="coach@example.com">
+            </div>
+            <div><button class="btn" id="add-admin">Add admin</button></div>
+          </div>
+          <p class="hint">Create the user in Firebase Console → Authentication first, then paste their UID here.</p>
+        </div>
+      </div>
+    </section>
+
   </main>
 
+  <!-- Edit player dialog -->
+  <dialog id="edit-dialog">
+    <form method="dialog" id="edit-form">
+      <h3 class="section-title">Edit player</h3>
+      <label for="e-name">Full name</label>
+      <input id="e-name" type="text" maxlength="60" required>
+      <label for="e-gender" style="margin-top:10px">Gender</label>
+      <select id="e-gender" required>
+        <option value="boys">Boys</option>
+        <option value="girls">Girls</option>
+      </select>
+      <p class="hint">Changing gender removes the player from their team and captain slot.</p>
+      <label for="e-position" style="margin-top:10px">Preferred position</label>
+      <select id="e-position" required></select>
+      <div class="row" style="margin-top:16px">
+        <div><button class="btn" type="submit" value="save">Save changes</button></div>
+        <div><button class="btn secondary" type="button" id="e-cancel">Cancel</button></div>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="print-area"></div>
   <div class="toast" id="toast"></div>
 
   <!-- Firebase SDK + config -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js";
-    import { getDatabase, ref, push, set, remove, onValue, update }
+    import { getDatabase, ref, push, set, remove, onValue, update, get }
       from "https://www.gstatic.com/firebasejs/10.7.0/firebase-database.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+      from "https://www.gstatic.com/firebasejs/10.7.0/firebase-auth.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDDgqnnVErD_REtWvBlijdQ2rQ8jL7DPWg",
@@ -212,8 +415,12 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
+    const auth = getAuth(app);
 
-    window.FirebaseDB = { db, ref, push, set, remove, onValue, update };
+    window.FirebaseDB = {
+      db, auth, ref, push, set, remove, onValue, update, get,
+      signInWithEmailAndPassword, signOut, onAuthStateChanged
+    };
     window.dispatchEvent(new Event("firebase-ready"));
   </script>
 
